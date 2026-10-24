@@ -53,11 +53,12 @@ class driver
 	 * @param \phpbb\language\language						$language			Language object
 	 * @param \phpbb\auth\auth								$auth				Auth object
 	 * @param \phpbb\db\driver\driver_interface				$db					DB object
+	 * @param \phpbb\log\log_interface						$log				Log object
 	 * @param string										$phpbb_root_path
 	 * @param string										$php_ext
-	 * @param \phpbb\event\dispatcher						$phpbb_dispatcher
+	 * @param \phpbb\event\dispatcher_interface				$phpbb_dispatcher
 	 */
-	public function __construct(\phpbb\config\config $config, \phpbb\config\db_text $config_text, \phpbb\user $user, \phpbb\language\language $language, \phpbb\auth\auth $auth, \phpbb\db\driver\driver_interface $db, \phpbb\log\log $log, $phpbb_root_path, $php_ext, \phpbb\event\dispatcher $phpbb_dispatcher)
+	public function __construct(\phpbb\config\config $config, \phpbb\config\db_text $config_text, \phpbb\user $user, \phpbb\language\language $language, \phpbb\auth\auth $auth, \phpbb\db\driver\driver_interface $db, \phpbb\log\log_interface $log, $phpbb_root_path, $php_ext, \phpbb\event\dispatcher_interface $phpbb_dispatcher)
 	{
 		$this->config = $config;
 		$this->config_text = $config_text;
@@ -152,6 +153,7 @@ class driver
 		$this->run_deadline = microtime(true) + $run_limit;
 		try
 		{
+			$this->language->add_lang('info_acp_feedpostbot', 'ger/feedpostbot');
 			// Reload after acquiring the lock, since another worker may have just finished.
 			$this->init_current_state();
 			$this->prepare_destinations($this->current_state);
@@ -174,7 +176,8 @@ class driver
 				{
 					if (!$this->valid_source($source))
 					{
-						$this->log_feed_error($source['url'], 'FPB_SETTINGS_INVALID');
+						$msg = empty($this->user_data_cache[(int) $source['user_id']]) ? 'FPB_USER_NOT_FOUND' : 'FPB_SETTINGS_INVALID';
+						$this->log_feed_error($source['url'], $msg);
 						continue;
 					}
 					$counter += $this->fetch_items($this->parse_feed($source['url'], $source['type'], $source['timeout']), $id);
@@ -187,6 +190,7 @@ class driver
 				}
 				finally
 				{
+					$this->save_progress();
 					$this->restore_user_context($context);
 				}
 			}
@@ -215,8 +219,8 @@ class driver
 
 	protected function create_lock()
 	{
-		// phpBB provides atomic ownership and recovery after a one-hour expiry.
-		return new \phpbb\lock\db('feedpostbot_locked', $this->config, $this->db);
+		// Treat a lock older than 5 minutes as stale (300 seconds), releasing orphaned locks automatically.
+		return new \phpbb\lock\db('feedpostbot_locked', $this->config, $this->db, 300);
 	}
 
 	/** Preserve concurrent ACP edits; only merge progress for unchanged feed URLs. */
@@ -496,7 +500,23 @@ class driver
 		{
 			$guid = $this->prop_to_string($item->get_id());
 			$title = $this->prop_to_string($item->get_title());
-			$link = $this->prop_to_string($item->get_permalink());
+			$link = $item->get_permalink();
+			if ($link === null || $link === '')
+			{
+				$links = $item->get_links();
+				if (!empty($links) && is_array($links))
+				{
+					foreach ($links as $candidate)
+					{
+						if (is_string($candidate) && $candidate !== '')
+						{
+							$link = $candidate;
+							break;
+						}
+					}
+				}
+			}
+			$link = $this->prop_to_string($link);
 			$description = $item->get_content(true);
 			if ($description === null || $description === '')
 			{
@@ -589,6 +609,7 @@ class driver
 		{
 			if (!$this->switch_user($source['user_id']))
 			{
+				$this->log_feed_error($source['url'], 'FPB_USER_NOT_FOUND');
 				return 0;
 			}
 			if (!isset($source['handled']) || !is_array($source['handled']))
@@ -735,17 +756,17 @@ class driver
 		if (!empty($source['textlimit']))
 		{
 			$post_text = $this->html2bbcode($this->closetags($this->character_limiter($description, $source['textlimit'])));
-			if (!empty($source['append_link']))
+			if (!empty($source['append_link']) && !empty($rss_item['link']))
 			{
-				$post_text .= "\n\n" . '[url=' . $rss_item['link'] . ']' . $this->user->lang(self::LANG_READ_MORE) . '[/url]';
+				$post_text .= "\n\n" . '[url=' . $rss_item['link'] . ']' . $this->language->lang(self::LANG_READ_MORE) . '[/url]';
 			}
 		}
 		else
 		{
 			$post_text = $this->html2bbcode($description);
-			if (!empty($source['append_link']))
+			if (!empty($source['append_link']) && !empty($rss_item['link']))
 			{
-				$post_text .= "\n\n" . $this->user->lang(self::LANG_SOURCE) . ' [url]' .  $rss_item['link'] . '[/url]';
+				$post_text .= "\n\n" . $this->language->lang(self::LANG_SOURCE) . ' [url]' .  $rss_item['link'] . '[/url]';
 			}
 		}
 
@@ -880,12 +901,7 @@ class driver
 	 */
 	public function escape_html($string)
 	{
-		if (function_exists('utf8_htmlspecialchars'))
-		{
-			return utf8_htmlspecialchars($string);
-		}
-		$fn = 'html' . 'specialchars';
-		return $fn((string) $string, ENT_COMPAT, 'UTF-8');
+		return utf8_htmlspecialchars((string) $string);
 	}
 
 	/**

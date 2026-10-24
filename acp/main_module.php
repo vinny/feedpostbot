@@ -18,15 +18,18 @@ class main_module
 	public $u_action;
 	public $tpl_name;
 	public $page_title;
+	protected $phpbb_dispatcher;
 
 	public function main($id, $mode)
 	{
 		global $request, $template, $user, $phpbb_container, $config;
 		$feedpostbot = $phpbb_container->get('ger.feedpostbot.classes.driver');
-		$phpbb_dispatcher = $phpbb_container->get('dispatcher');
+		$language = $phpbb_container->get('language') ?: $user;
+		$this->phpbb_dispatcher = $phpbb_container->get('dispatcher');
+		$phpbb_dispatcher = $this->phpbb_dispatcher;
 
 		$this->tpl_name		= 'acp_feedpostbot_body';
-		$this->page_title	= $user->lang('FPB_ACP_FEEDPOSTBOT_TITLE');
+		$this->page_title	= $language->lang('FPB_ACP_FEEDPOSTBOT_TITLE');
 		add_form_key('ger/feedpostbot');
 
 		// Fetch current feeds
@@ -42,11 +45,11 @@ class main_module
 			$fetched = $feedpostbot->fetch_all();
 			if ($fetched > 0)
 			{
-				$message = $user->lang('FPB_ACP_FETCHED_ITEMS', $fetched);
+				$message = $language->lang('FPB_ACP_FETCHED_ITEMS', $fetched);
 			}
 			else
 			{
-				$message = $user->lang('FPB_ACP_NO_FETCHED_ITEMS');
+				$message = $language->lang('FPB_ACP_NO_FETCHED_ITEMS');
 			}
 			trigger_error($message . adm_back_link($this->u_action));
 		}
@@ -59,11 +62,11 @@ class main_module
 			}
 			if (!\ger\feedpostbot\classes\driver::valid_number($request->variable('cron_frequency', ''), 0, 31536000))
 			{
-				trigger_error($user->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+				trigger_error($language->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 			}
 			$config->set('feedpostbot_cron_frequency', $request->variable('cron_frequency', 0));
 			$config->set('feedpostbot_enable_logs', $request->variable('enable_logs', 0));
-			trigger_error($user->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
+			trigger_error($language->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
 		}
 		else if ($request->is_set_post('reset_lock'))
 		{
@@ -72,7 +75,7 @@ class main_module
 				trigger_error('FORM_INVALID');
 			}
 			$config->set('feedpostbot_locked', '0');
-			trigger_error($user->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
+			trigger_error($language->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
 		}
 		else if ($request->is_set_post('submit'))
 		{
@@ -87,12 +90,12 @@ class main_module
 				$url = $request->variable('add_feed', '', true);
 				if (!$this->validate_feed($current_state, $url))
 				{
-					trigger_error($user->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+					trigger_error($language->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 				}
 				$type = $feedpostbot->detect_feed_type($url);
 				if ($type === false || !in_array($type, array('rss', 'atom', 'rdf'), true))
 				{
-					trigger_error($user->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+					trigger_error($language->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 				}
 				$current_state[] = array(
 					'url' => $url,
@@ -112,7 +115,7 @@ class main_module
 				);
 				if (!$feedpostbot->save_sources($current_state, $original_state))
 				{
-					trigger_error($user->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
+					trigger_error($language->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
 				}
 			}
 			else
@@ -123,16 +126,16 @@ class main_module
 					foreach ($current_state as $id => $source)
 					{
 						$url = $request->variable($id . '_url', '', true);
-						if (!$this->validate_feed($new_state, $url))
+						if (!$this->validate_feed($new_state, $url, $id))
 						{
-							trigger_error($user->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+							trigger_error($language->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 						}
 						$type = $current_state[$id]['type'];
 						foreach (array('forum_id' => array(0, 2147483647), 'user_id' => array(1, 2147483647), 'textlimit' => array(0, 1000000), 'timeout' => array(1, 60)) as $field => $limits)
 						{
 							if (!\ger\feedpostbot\classes\driver::valid_number($request->variable($id . '_' . $field, ''), $limits[0], $limits[1]))
 							{
-								trigger_error($user->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+								trigger_error($language->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 							}
 						}
 						if ($url !== $current_state[$id]['url'])
@@ -140,7 +143,7 @@ class main_module
 							$detected_type = $feedpostbot->detect_feed_type($url);
 							if ($detected_type === false)
 							{
-								trigger_error($user->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+								trigger_error($language->lang('FPB_FEED_URL_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 							}
 							$type = $detected_type;
 							unset($source['handled']);
@@ -165,15 +168,15 @@ class main_module
 				{
 					if (!$feedpostbot->valid_source($source))
 					{
-						trigger_error($user->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
+						trigger_error($language->lang('FPB_SETTINGS_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
 					}
 				}
 				if (!$feedpostbot->save_sources($new_state, $original_state))
 				{
-					trigger_error($user->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
+					trigger_error($language->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
 				}
 			}
-			trigger_error($user->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
+			trigger_error($language->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
 		}
 		else if ($request->variable('action', '') == 'delete')
 		{
@@ -185,15 +188,15 @@ class main_module
 					unset($current_state[$id]);
 					if (!$feedpostbot->save_sources($current_state, $original_state))
 					{
-						trigger_error($user->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
+						trigger_error($language->lang('FPB_SAVE_CONFLICT') . adm_back_link($this->u_action), E_USER_WARNING);
 					}
 				}
-				trigger_error($user->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
+				trigger_error($language->lang('FPB_ACP_FEEDPOSTBOT_SETTING_SAVED') . adm_back_link($this->u_action));
 			}
 			else
 			{
 				// Confirm
-				confirm_box(false, $user->lang('CONFIRM_OPERATION'), build_hidden_fields(array(
+				confirm_box(false, $language->lang('CONFIRM_OPERATION'), build_hidden_fields(array(
 					'id'        => $request->variable('id', 0),
 					'action'    => 'delete',
 				)));
@@ -211,7 +214,7 @@ class main_module
 					'TYPE'		=> $source['type'],
 					'PREFIX'	=> $source['prefix'],
 					'U_DELETE'	=> $this->u_action . "&amp;action=delete&amp;id=" . $id,
-					'S_FORUMS'	=> make_forum_select($source['forum_id'], false, false, false, false),
+					'S_FORUMS'	=> make_forum_select($source['forum_id'], false, false, true, false),
 					'USER_ID'	=> $source['user_id'],
 					'TEXTLIMIT'	=> $source['textlimit'],
 					'TIMEOUT'	=> $source['timeout'],
@@ -258,9 +261,21 @@ class main_module
 	 */
 	private function validate_feed($current_state, $url, $id = null)
 	{
-		if (!\ger\feedpostbot\classes\http_client::valid_url(html_entity_decode($url, ENT_QUOTES, 'UTF-8')))
+		$decoded_url = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+		if (!\ger\feedpostbot\classes\http_client::valid_url($decoded_url))
 		{
 			return false;
+		}
+
+		$parts = parse_url($decoded_url);
+		$host = strtolower(trim($parts['host'], '[]'));
+		if (!filter_var($host, FILTER_VALIDATE_IP))
+		{
+			$ip = @gethostbyname($host);
+			if ($ip !== false && $ip !== $host && !\ger\feedpostbot\classes\http_client::public_ip($ip))
+			{
+				return false;
+			}
 		}
 
 		if (is_array($current_state))

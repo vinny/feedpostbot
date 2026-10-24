@@ -67,5 +67,9 @@ $lang = array_merge($lang, array(
 	'FPB_HTTP_FAILED'					=> 'The feed could not be downloaded within the request and size limits.',
 	'FPB_HTTP_TIMEOUT'					=> 'The feed request timed out.',
 	'FPB_SAVE_CONFLICT'					=> 'The feeds changed or processing is running. Reload this page and try saving again.',
-	'FPB_LOCK_ACTIVE'					=> 'Feed processing may still be running. Abandoned locks are recovered automatically after one hour.',
+	'FPB_LOCK_ACTIVE'					=> 'Feed processing may still be running. Abandoned locks are recovered automatically after a few minutes.',
+	'FPB_HELP'							=> 'Help',
+	'FPB_OPTION'						=> 'Option',
+	'FPB_DESCRIPTION'					=> 'Description',
+	'FPB_USER_NOT_FOUND'				=> 'Configured user ID not found or account was deleted.',
 ));

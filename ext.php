@@ -14,12 +14,12 @@ class ext extends \phpbb\extension\base
 {
 	public function is_enableable()
 	{
-		$user = $this->container->get('user');
-		$user->add_lang_ext('ger/feedpostbot', 'info_acp_feedpostbot');
+		$language = $this->container->get('language');
+		$language->add_lang('info_acp_feedpostbot', 'ger/feedpostbot');
 
 		if (!ini_get('allow_url_fopen') && !function_exists('curl_init'))
 		{
-			trigger_error($user->lang('FPB_REQUIRE_URL_FOPEN'), E_USER_WARNING);
+			trigger_error($language->lang('FPB_REQUIRE_URL_FOPEN'), E_USER_WARNING);
 			return false;
 		}
 

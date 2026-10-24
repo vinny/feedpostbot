@@ -95,6 +95,22 @@ class http_client
 				$addresses[] = $record['ipv6'];
 			}
 		}
+		if (empty($addresses))
+		{
+			$ips = @gethostbynamel($host);
+			if ($ips !== false && is_array($ips))
+			{
+				$addresses = array_merge($addresses, $ips);
+			}
+			else
+			{
+				$ip = @gethostbyname($host);
+				if ($ip !== false && $ip !== $host)
+				{
+					$addresses[] = $ip;
+				}
+			}
+		}
 		return array_unique($addresses);
 	}
 
@@ -156,6 +172,7 @@ class http_client
 				CURLOPT_FOLLOWLOCATION => false,
 				CURLOPT_PROXY => '',
 				CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+				CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
 				CURLOPT_TIMEOUT_MS => max(1, (int) ($timeout * 1000)),
 				CURLOPT_CONNECTTIMEOUT_MS => max(1, (int) ($timeout * 1000)),
 				CURLOPT_SSL_VERIFYPEER => true,

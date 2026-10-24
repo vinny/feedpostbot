@@ -68,5 +68,9 @@ $lang = array_merge($lang, array(
 	'FPB_HTTP_FAILED'					=> 'De feed kon niet worden gedownload binnen de aanvraag- en groottelimieten.',
 	'FPB_HTTP_TIMEOUT'					=> 'De aanvraag voor de feed heeft de tijdslimiet overschreden.',
 	'FPB_SAVE_CONFLICT'					=> 'De feeds zijn gewijzigd of worden verwerkt. Vernieuw deze pagina en probeer opnieuw op te slaan.',
-	'FPB_LOCK_ACTIVE'					=> 'De verwerking van feeds kan nog bezig zijn. Achtergebleven vergrendelingen worden na een uur automatisch hersteld.',
+	'FPB_LOCK_ACTIVE'					=> 'De verwerking van feeds kan nog bezig zijn. Achtergebleven vergrendelingen worden na enkele minuten automatisch hersteld.',
+	'FPB_HELP'							=> 'Help',
+	'FPB_OPTION'						=> 'Optie',
+	'FPB_DESCRIPTION'					=> 'Omschrijving',
+	'FPB_USER_NOT_FOUND'				=> 'Geconfigureerde gebruikers-ID niet gevonden of account is verwijderd.',
 ));
