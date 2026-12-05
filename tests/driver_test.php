@@ -183,6 +183,18 @@ class driver_test extends \phpbb_test_case
 		$this->assertStringContainsString('[url=https://example.com]Link[/url]', $result);
 	}
 
+	public function test_html2bbcode_does_not_match_br_or_img_as_b_or_i()
+	{
+		$html = 'Line one<br>Line two <b>bold</b> end';
+		$result = $this->driver->html2bbcode($html);
+		$this->assertSame("Line one\nLine two [b]bold[/b] end", $result);
+
+		$img_html = '<img src="https://example.com/pic.png" alt="pic" /> <i>caption</i>';
+		$img_result = $this->driver->html2bbcode($img_html);
+		$this->assertStringContainsString('[img]https://example.com/pic.png[/img]', $img_result);
+		$this->assertStringContainsString('[i]caption[/i]', $img_result);
+	}
+
 	public function test_html2bbcode_empty()
 	{
 		$result = $this->driver->html2bbcode(null);
@@ -226,8 +238,13 @@ class driver_test extends \phpbb_test_case
 		$dirty_title = '<img src=x onerror=alert(1)>';
 		$clean_title = $this->driver->clean_title($dirty_title);
 		$this->assertStringNotContainsString('<img', $clean_title);
-		$this->assertStringNotContainsString('onerror', $clean_title);
-		$this->assertEquals('', $clean_title);
+		$this->assertEquals('&lt;img src=x onerror=alert(1)&gt;', $clean_title);
+	}
+
+	public function test_clean_title_preserves_angle_bracket_text()
+	{
+		$this->assertEquals('Tom &amp; Jerry &lt;3 &quot;quoted&quot;', $this->driver->clean_title('Tom & Jerry <3 "quoted"'));
+		$this->assertEquals('Using &lt;canvas&gt; in HTML5', $this->driver->clean_title('Using <canvas> in HTML5'));
 	}
 
 	public function test_clean_title_xss_script()

@@ -271,7 +271,7 @@ class main_module
 		$host = strtolower(trim($parts['host'], '[]'));
 		if (!filter_var($host, FILTER_VALIDATE_IP))
 		{
-			$ip = @gethostbyname($host);
+			$ip = gethostbyname($host);
 			if ($ip !== false && $ip !== $host && !\ger\feedpostbot\classes\http_client::public_ip($ip))
 			{
 				return false;
