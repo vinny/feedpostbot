@@ -75,6 +75,24 @@ class http_client
 			&& (!$remaining || ((ord($address[$bytes]) ^ ord($base[$bytes])) & (255 << (8 - $remaining))) === 0);
 	}
 
+	/** Execute a native network call while capturing PHP warnings cleanly. */
+	private function call_without_warnings(callable $callback, &$warning = null)
+	{
+		$warning = null;
+		set_error_handler(function ($severity, $message) use (&$warning) {
+			$warning = $message;
+			return true;
+		});
+		try
+		{
+			return $callback();
+		}
+		finally
+		{
+			restore_error_handler();
+		}
+	}
+
 	/** Resolve once and pin a validated address to prevent DNS rebinding. */
 	protected function resolve($host)
 	{
@@ -83,7 +101,9 @@ class http_client
 			return array($host);
 		}
 		$addresses = array();
-		$records = @dns_get_record($host, DNS_A | DNS_AAAA);
+		$records = $this->call_without_warnings(function () use ($host) {
+			return dns_get_record($host, DNS_A | DNS_AAAA);
+		});
 		foreach ($records ?: array() as $record)
 		{
 			if (isset($record['ip']))
@@ -97,14 +117,14 @@ class http_client
 		}
 		if (empty($addresses))
 		{
-			$ips = @gethostbynamel($host);
+			$ips = gethostbynamel($host);
 			if ($ips !== false && is_array($ips))
 			{
 				$addresses = array_merge($addresses, $ips);
 			}
 			else
 			{
-				$ip = @gethostbyname($host);
+				$ip = gethostbyname($host);
 				if ($ip !== false && $ip !== $host)
 				{
 					$addresses[] = $ip;
@@ -223,7 +243,9 @@ class http_client
 			'ssl' => array('peer_name' => $host, 'verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true),
 		));
 		$deadline = microtime(true) + $timeout;
-		$stream = @fopen($pinned_url, 'rb', false, $context);
+		$stream = $this->call_without_warnings(function () use ($pinned_url, $context) {
+			return fopen($pinned_url, 'rb', false, $context);
+		});
 		if (!$stream)
 		{
 			throw new \RuntimeException('FPB_HTTP_FAILED');

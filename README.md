@@ -20,24 +20,20 @@
 ## Installation
 
 ### 1. Download & Extract
-Download the [latest release zip](https://github.com/vinny/feedpostbot/archive/refs/heads/master.zip) or clone the repository.
+Download the `feedpostbot_X.Y.Z.zip` package from the [latest GitHub Release](https://github.com/vinny/feedpostbot/releases/latest). The release archive already includes all required production dependencies (`simplepie/simplepie`).
 
 ### 2. Copy Files
-Extract or copy the files into your phpBB installation directory under `ext/ger/feedpostbot`:
+Extract the archive into your phpBB installation's `ext/` directory so that the extension files are located at:
 ```text
 phpBB_root/ext/ger/feedpostbot/
 ```
 
-### 3. Install Dependencies
-Run Composer in the extension directory to install required dependencies:
-```bash
-composer install --no-dev --optimize-autoloader
-```
-
-### 4. Enable Extension
+### 3. Enable Extension
 1. Log into your phpBB **Admin Control Panel (ACP)**.
 2. Navigate to **Customise** > **Extension Management** > **Extensions**.
 3. Locate **Feed post bot** under Disabled Extensions and click **Enable**.
+
+> **Developing from source?** If you are cloning this repository directly instead of using a release package, see [CONTRIBUTING.md](CONTRIBUTING.md) for instructions on installing Composer dependencies and running the test suite.
 
 ## Usage & Configuration
 
@@ -55,16 +51,16 @@ composer install --no-dev --optimize-autoloader
 ## Support & Contributing
 
 - For questions, feature discussions, or official releases, visit the extension page on [phpBB.com](https://www.phpbb.com/customise/db/extension/feedpostbot/).
-- Report bugs or contribute code on [GitHub](https://github.com/vinny/feedpostbot).
+- Report bugs or contribute code on [GitHub](https://github.com/vinny/feedpostbot). See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup instructions.
 
 ## Credits
 
-- **Original Author:** [Ger](https://github.com/GerB) — If you appreciate his original work, feel free to buy him a [coffee](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=2YBSSF68LXBAN).
-- **Maintainer:** [Vinny](https://github.com/vinny) — Continuing development and PHP 8+ maintenance.
+- **Original Author:** [Ger](https://github.com/GerB) - If you appreciate his original work, feel free to buy him a [coffee](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=2YBSSF68LXBAN).
+- **Maintainer:** [Vinny](https://github.com/vinny) - Continuing development and PHP 8+ maintenance.
 
 If you find this extension useful, consider supporting its development:
 
-<a href="https://ko-fi.com/J3J51IS0BE" target="_blank" rel="noopener"><img height="36" style="border:0px;height:36px;" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" border="0" alt="Buy Me a Coffee at ko-fi.com" /></a>
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3J51IS0BE)
 
 ## License
 

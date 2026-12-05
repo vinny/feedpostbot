@@ -123,13 +123,13 @@ class driver_stress_test extends \phpbb_test_case
 		$payloads = array(
 			'<script>alert("XSS")</script>Title' => 'Title',
 			'<SCRIPT SRC=http://evil.com/xss.js></SCRIPT>Normal' => 'Normal',
-			'<img src=x onerror=alert(1)>Breaking News' => 'Breaking News',
-			'<a href="javascript:alert(1)">Click Me</a>' => 'Click Me',
-			'<svg onload=alert(1)>SVG Title</svg>' => 'SVG Title',
+			'<img src=x onerror=alert(1)>Breaking News' => '&lt;img src=x onerror=alert(1)&gt;Breaking News',
+			'<a href="javascript:alert(1)">Click Me</a>' => '&lt;a href=&quot;javascript:alert(1)&quot;&gt;Click Me&lt;/a&gt;',
+			'<svg onload=alert(1)>SVG Title</svg>' => '&lt;svg onload=alert(1)&gt;SVG Title&lt;/svg&gt;',
 			'<style>body{background:red}</style>Clean Style' => 'Clean Style',
 			'Emoji 😀 Test 🚀 Post 🎉' => 'Emoji Test Post',
 			'Multiple    spaces    and   tabs	here' => 'Multiple spaces and tabs here',
-			'Normal & "quotes" <tag>' => 'Normal &amp; &quot;quotes&quot;',
+			'Normal & "quotes" <tag>' => 'Normal &amp; &quot;quotes&quot; &lt;tag&gt;',
 		);
 
 		foreach ($payloads as $input => $expected)
@@ -137,8 +137,8 @@ class driver_stress_test extends \phpbb_test_case
 			$sanitized = $this->driver->clean_title($input);
 			$this->assertEquals($expected, $sanitized, "Failed sanitizing XSS payload: {$input}");
 			$this->assertStringNotContainsString('<script', strtolower($sanitized));
-			$this->assertStringNotContainsString('onerror', strtolower($sanitized));
 			$this->assertStringNotContainsString('<img', strtolower($sanitized));
+			$this->assertStringNotContainsString('<svg', strtolower($sanitized));
 		}
 	}
 

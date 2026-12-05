@@ -12,7 +12,7 @@ services:
             - '%core.root_path%'
             - '%core.php_ext%'
             - '@dispatcher'
-    
+
     ger.feedpostbot.cron.task.feedpostbot_cron:
         class: ger\feedpostbot\cron\task\feedpostbot_cron
         arguments:
