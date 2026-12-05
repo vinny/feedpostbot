@@ -55,8 +55,8 @@ phpBB_root/ext/ger/feedpostbot/
 
 ## Credits
 
-- **Original Author:** [Ger](https://github.com/GerB) — If you appreciate his original work, feel free to buy him a [coffee](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=2YBSSF68LXBAN).
-- **Maintainer:** [Vinny](https://github.com/vinny) — Continuing development and PHP 8+ maintenance.
+- **Original Author:** [Ger](https://github.com/GerB) - If you appreciate his original work, feel free to buy him a [coffee](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=2YBSSF68LXBAN).
+- **Maintainer:** [Vinny](https://github.com/vinny) - Continuing development and PHP 8+ maintenance.
 
 If you find this extension useful, consider supporting its development:
 

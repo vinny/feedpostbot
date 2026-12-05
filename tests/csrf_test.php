@@ -32,14 +32,19 @@ class csrf_test extends \phpbb_test_case
 		{
 			$request = $this->getMockBuilder('\phpbb\request\request_interface')->getMock();
 			$request->method('is_set_post')->willReturnCallback(function ($name) { return $name === 'run_all'; });
+			$language = $this->getMockBuilder('\phpbb\language\language')->disableOriginalConstructor()->getMock();
+			$language->method('lang')->willReturnArgument(0);
 			$user = $this->getMockBuilder('\phpbb\user')->disableOriginalConstructor()->getMock();
-			$user->method('lang')->willReturnArgument(0);
 			$container = $this->getMockBuilder('\Symfony\Component\DependencyInjection\ContainerInterface')->getMock();
-			$container->method('get')->willReturnCallback(function ($name) use ($driver) {
-				return $name === 'ger.feedpostbot.classes.driver' ? $driver : null;
+			$container->method('get')->willReturnCallback(function ($name) use ($driver, $request, $language, $user) {
+				$services = array(
+					'ger.feedpostbot.classes.driver' => $driver,
+					'request' => $request,
+					'language' => $language,
+					'user' => $user,
+				);
+				return isset($services[$name]) ? $services[$name] : null;
 			});
-			$GLOBALS['request'] = $request;
-			$GLOBALS['user'] = $user;
 			$GLOBALS['phpbb_container'] = $container;
 			$module = new \ger\feedpostbot\acp\main_module();
 			$module->main('', 'settings');

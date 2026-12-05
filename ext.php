@@ -19,8 +19,7 @@ class ext extends \phpbb\extension\base
 
 		if (!ini_get('allow_url_fopen') && !function_exists('curl_init'))
 		{
-			trigger_error($language->lang('FPB_REQUIRE_URL_FOPEN'), E_USER_WARNING);
-			return false;
+			return $language->lang('FPB_REQUIRE_URL_FOPEN');
 		}
 
 		return true;

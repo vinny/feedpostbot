@@ -22,9 +22,13 @@ class main_module
 
 	public function main($id, $mode)
 	{
-		global $request, $template, $user, $phpbb_container, $config;
+		global $phpbb_container;
+		$request = $phpbb_container->get('request');
+		$template = $phpbb_container->get('template');
+		$user = $phpbb_container->get('user');
+		$config = $phpbb_container->get('config');
+		$language = $phpbb_container->get('language');
 		$feedpostbot = $phpbb_container->get('ger.feedpostbot.classes.driver');
-		$language = $phpbb_container->get('language') ?: $user;
 		$this->phpbb_dispatcher = $phpbb_container->get('dispatcher');
 		$phpbb_dispatcher = $this->phpbb_dispatcher;
 
