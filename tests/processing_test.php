@@ -300,6 +300,20 @@ class processing_test extends \phpbb_test_case
 		$this->assertSame(1, $this->driver->fetch_items(array($this->item('new'), $this->item('old'), $this->item('older', 50)), 0));
 		$this->assertSame(0, $this->driver->fetch_items(array($this->item('new'), $this->item('old'), $this->item('older', 50)), 0));
 	}
+
+	public function test_empty_user_timezone_falls_back_to_board_or_utc()
+	{
+		$user = array('user_id' => 3, 'username' => 'Founder', 'user_lang' => 'en', 'user_type' => USER_FOUNDER,
+			'user_timezone' => '', 'user_dateformat' => 'd/m/Y');
+		$forum = array('forum_id' => 5, 'forum_name' => 'News', 'forum_type' => FORUM_POST);
+		$this->db->expects($this->exactly(2))->method('sql_query');
+		$this->db->method('sql_fetchrow')->willReturnOnConsecutiveCalls($user, false, $forum, false);
+
+		$this->assertSame(1, $this->driver->fetch_items(array($this->item('new')), 0));
+		$this->assertCount(1, $this->driver->posted);
+		$this->assertInstanceOf('\DateTimeZone', $this->driver->posted[0]['timezone']);
+		$this->assertSame('UTC', $this->driver->posted[0]['timezone']->getName());
+	}
 }
 
 class processing_fixture extends \ger\feedpostbot\classes\driver

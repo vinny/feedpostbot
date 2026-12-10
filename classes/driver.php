@@ -219,8 +219,8 @@ class driver
 
 	protected function create_lock()
 	{
-		// Treat a lock older than 5 minutes as stale (300 seconds), releasing orphaned locks automatically.
-		return new \phpbb\lock\db('feedpostbot_locked', $this->config, $this->db, 300);
+		// phpBB provides atomic ownership and automatic recovery after one hour.
+		return new \phpbb\lock\db('feedpostbot_locked', $this->config, $this->db);
 	}
 
 	/** Preserve concurrent ACP edits; only merge progress for unchanged feed URLs. */
@@ -499,7 +499,8 @@ class driver
 		foreach ($items as $item)
 		{
 			$guid = $this->prop_to_string($item->get_id());
-			$title = $this->prop_to_string($item->get_title());
+			$raw_title = preg_replace('/<(script|style)\b[^>]*>(.*?)<\/\1>/is', '', (string) $item->get_title());
+			$title = $this->prop_to_string(strip_tags($raw_title));
 			$link = $item->get_permalink();
 			if ($link === null || $link === '')
 			{
@@ -747,26 +748,53 @@ class driver
 		// Make sure we have UTF-8 and handle HTML
 		$description = $rss_item['description'];
 		$title = $this->clean_title($rss_item['title']);
+		if ($title === '')
+		{
+			$title = $this->clean_title($this->character_limiter(strip_tags((string) $description), 60, $this->language->lang('ELLIPSIS')));
+		}
+		if ($title === '')
+		{
+			$title = $this->clean_title($this->language->lang('FPB_UNTITLED'));
+		}
 		if (!empty($source['prefix']))
 		{
-			$title = $this->clean_title($source['prefix']) . ' ' . $title;
+			$title = $this->clean_title(htmlspecialchars_decode($source['prefix'], ENT_QUOTES)) . ' ' . $title;
+		}
+
+		$link = isset($rss_item['link']) ? trim((string) $rss_item['link']) : '';
+		if (!preg_match('#^https?://[^\s<>"\'\[\]]+$#i', $link))
+		{
+			$link = '';
+		}
+
+		// Leave room for the link line so the parser does not refuse the post
+		$max_chars = isset($this->config['max_post_chars']) ? (int) $this->config['max_post_chars'] : 0;
+		if ($max_chars > 0)
+		{
+			$link_len = function_exists('utf8_strlen') ? utf8_strlen($link) : strlen($link);
+			$desc_len = function_exists('utf8_strlen') ? utf8_strlen($description) : strlen($description);
+			$room = max(1, $max_chars - $link_len - 100);
+			if (empty($source['textlimit']) ? $desc_len > $room : $source['textlimit'] > $room)
+			{
+				$source['textlimit'] = $room;
+			}
 		}
 
 		// Only show excerpt of feed if a text limit is given, but make it nice
 		if (!empty($source['textlimit']))
 		{
-			$post_text = $this->html2bbcode($this->closetags($this->character_limiter($description, $source['textlimit'])));
-			if (!empty($source['append_link']) && !empty($rss_item['link']))
+			$post_text = $this->html2bbcode($this->closetags($this->character_limiter($description, $source['textlimit'], $this->language->lang('ELLIPSIS'))));
+			if (!empty($source['append_link']) && $link !== '')
 			{
-				$post_text .= "\n\n" . '[url=' . $rss_item['link'] . ']' . $this->language->lang(self::LANG_READ_MORE) . '[/url]';
+				$post_text .= "\n\n" . '[url=' . $link . ']' . $this->language->lang(self::LANG_READ_MORE) . '[/url]';
 			}
 		}
 		else
 		{
 			$post_text = $this->html2bbcode($description);
-			if (!empty($source['append_link']) && !empty($rss_item['link']))
+			if (!empty($source['append_link']) && $link !== '')
 			{
-				$post_text .= "\n\n" . $this->language->lang(self::LANG_SOURCE) . ' [url]' .  $rss_item['link'] . '[/url]';
+				$post_text .= "\n\n" . $this->language->lang(self::LANG_SOURCE) . ' [url]' . $link . '[/url]';
 			}
 		}
 
@@ -776,13 +804,19 @@ class driver
 			$poll = array();
 			$uid = $bitfield = $options = '';
 			$allow_bbcode = $allow_urls = $allow_smilies = true;
-			generate_text_for_storage($post_text, $uid, $bitfield, $options, $allow_bbcode, $allow_urls, $allow_smilies);
+			$warnings = generate_text_for_storage($post_text, $uid, $bitfield, $options, $allow_bbcode, $allow_urls, $allow_smilies);
+			if (!empty($warnings))
+			{
+				// The parser refused the text and left it unparsed: do not post it, and do not retry it forever
+				$this->log_feed_error($source['url'], 'FPB_PROCESSING_FAILED');
+				return true;
+			}
 
 			$post_time = 0;
 			if (empty($source['curdate']) && !empty($rss_item['pubDate']))
 			{
 				$ts = is_numeric($rss_item['pubDate']) ? (int) $rss_item['pubDate'] : strtotime((string) $rss_item['pubDate']);
-				if ($ts !== false && $ts > 0)
+				if ($ts !== false && $ts > 0 && $ts <= time())
 				{
 					$post_time = (int) $ts;
 				}
@@ -881,9 +915,6 @@ class driver
 		// Remove script and style tags along with their contents completely
 		$string = preg_replace('/<(script|style)\b[^>]*>(.*?)<\/\1>/is', '', (string) $string);
 
-		// Strip remaining HTML tags completely to prevent any stored XSS markup
-		$string = strip_tags($string);
-
 		// Remove 4-byte UTF-8 characters (emojis) for database compatibility
 		$string = preg_replace('/[\x{10000}-\x{10FFFF}]/u', ' ', $string);
 
@@ -918,13 +949,21 @@ class driver
 			return false;
 		}
 		$row = $this->user_data_cache[$new_user_id];
-		try
+		$timezone = null;
+		foreach (array($row['user_timezone'] ?? '', $this->config['board_timezone'] ?? '', 'UTC') as $tz)
 		{
-			$timezone = new \DateTimeZone($row['user_timezone']);
-		}
-		catch (\Exception $error)
-		{
-			return false;
+			if ($tz !== '')
+			{
+				try
+				{
+					$timezone = new \DateTimeZone($tz);
+					break;
+				}
+				catch (\Exception $error)
+				{
+					// Fall back to board timezone or UTC
+				}
+			}
 		}
 		$row['is_registered'] = in_array((int) $row['user_type'], array(USER_NORMAL, USER_FOUNDER), true);
 		$row['is_bot'] = (int) $row['user_type'] === USER_IGNORE;
@@ -1026,14 +1065,23 @@ class driver
 			return $str;
 		}
 
-		$out = "";
+		$out = '';
 		foreach (explode(' ', trim($str)) as $val)
 		{
+			if ($out !== '' && strlen($out . $val) > $n)
+			{
+				return trim($out) . $end_char;
+			}
 			$out .= $val . ' ';
 
 			if (strlen($out) >= $n)
 			{
 				$out = trim($out);
+				if (strlen($out) > $n)
+				{
+					$out = function_exists('mb_strcut') ? mb_strcut($out, 0, $n, 'UTF-8') : substr($out, 0, $n);
+					return $out . $end_char;
+				}
 				return (strlen($out) == strlen($str)) ? $out : $out . $end_char;
 			}
 		}
@@ -1106,13 +1154,13 @@ class driver
 			"/[\r\n]+/" => " ",
 			"/\<ul(.*?)\>(.*?)\<\/ul\>/is" => "[list]$2[/list]",
 			"/\<ol(.*?)\>(.*?)\<\/ol\>/is" => "[list]$2[/list]",
-			"/\<b(.*?)\>(.*?)\<\/b\>/is" => "[b]$2[/b]",
-			"/\<i(.*?)\>(.*?)\<\/i\>/is" => "[i]$2[/i]",
-			"/\<u(.*?)\>(.*?)\<\/u\>/is" => "[u]$2[/u]",
-			"/\<li(.*?)\>(.*?)\<\/li\>/is" => "[*]$2",
+			"/\<b(\s[^>]*)?\>(.*?)\<\/b\>/is" => "[b]$2[/b]",
+			"/\<i(\s[^>]*)?\>(.*?)\<\/i\>/is" => "[i]$2[/i]",
+			"/\<u(\s[^>]*)?\>(.*?)\<\/u\>/is" => "[u]$2[/u]",
+			"/\<li(\s[^>]*)?\>(.*?)\<\/li\>/is" => "[*]$2",
 			'/\<img(.*?) src=["\']?([^"\'>]+)["\']?(.*?)\>/is' => "\n[img]$2[/img]\n",
-			"/\<div(.*?)\>(.*?)\<\/div\>/is" => "$2",
-			"/\<p(.*?)\>(.*?)\<\/p\>/is" => "\n$2\n",
+			"/\<div(\s[^>]*)?\>(.*?)\<\/div\>/is" => "$2",
+			"/\<p(\s[^>]*)?\>(.*?)\<\/p\>/is" => "\n$2\n",
 			"/[\s]*\<br(.*?)\>[\s]*/is" => "\n",
 			"/\<strong(.*?)\>(.*?)\<\/strong\>/is" => "[b]$2[/b]",
 			'/<a(.+?)href=["\']?([^"\'>]+)["\']?(.*?)>(.*?)\<\/a\>/is' => "[url=$2]$4[/url]",
